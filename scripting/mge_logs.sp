@@ -7,7 +7,7 @@
 #include <ripext>
 #include <morecolors>
 
-#define PLUGIN_VERSION "0.5"
+#define PLUGIN_VERSION "0.6"
 
 #define MAX_ARENAS 64
 #define MAX_SESSION_PLAYERS 4
@@ -686,8 +686,14 @@ void CreateSession(int arena, int player1, int player2, int player3 = -1, int pl
 	}
 
 	for (int i = 0; i < playerCount; i++) {
+		if (ClientIsBot(playerHandles[i])) {
+			return;
+		}
 		if (!GetClientAuthId(playerHandles[i], AuthId_Steam3, steamIds[i], MAX_STEAMID_LEN)) {
 			LogError("CreateSession: failed to get SteamID for client %d", playerHandles[i]);
+			return;
+		}
+		if (StrEqual(steamIds[i], "BOT")) {
 			return;
 		}
 	}
@@ -1023,6 +1029,14 @@ void EnsureLogDirectory()
 bool IsValidArenaIndex(int arena)
 {
 	return arena > 0 && arena < MAX_ARENAS;
+}
+
+bool ClientIsBot(int client)
+{
+	return client >= 1
+		&& client <= MaxClients
+		&& IsClientConnected(client)
+		&& IsFakeClient(client);
 }
 
 bool ReadLogFile(const char[] path, char[] buffer, int maxlen)
