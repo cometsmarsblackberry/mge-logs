@@ -1,5 +1,14 @@
 # mge-logs
 
+> **About this fork:** this is a fork of [mgetf/mge-logs](https://github.com/mgetf/mge-logs). On top of upstream v0.6 it:
+>
+> - adds an `MGELogs_OnLogUploaded(matchId, url)` forward ([`mge_logs.inc`](scripting/include/mge_logs.inc)) so another plugin can use the link to an uploaded log, and registers the `mge_logs` library;
+> - keeps `!log`/`.log` quiet on maps without MGE arenas, where other log plugins use them;
+> - logs class changes during a duel (`changed role to` lines) and score changes (`World triggered "mge_score_change" (red_score "N") (blu_score "N")`);
+> - keeps one log per duel across rounds. Upstream starts a new log at every round of a 2v2 duel (and after every kill in 1v1 ammomod and midair arenas), so only the last round gets uploaded.
+>
+> Releases are tagged with the plugin version, for example `v0.6-summon4`.
+
 `mge_logs` is a SourceMod plugin for Team Fortress 2 that collects per-match combat logs on [MGEMod](https://github.com/mgetf/MGEMod) duel servers, one log file per completed match. It's the collection layer that feeds match history and stats on [mge.tf](https://mge.tf).
 
 MGE runs many concurrent 1v1/2v2 duels per server, which breaks the assumptions of existing TF2 logging tools (like [logs.tf](https://logs.tf)) that expect a single tournament-mode match at a time. `mge_logs` solves this by routing engine log lines to the correct arena session using each player's Steam3 ID, buffering them in memory, and flushing a complete log file when MGEMod reports the match has ended.
