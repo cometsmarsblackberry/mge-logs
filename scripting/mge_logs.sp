@@ -7,7 +7,7 @@
 #include <ripext>
 #include <morecolors>
 
-#define PLUGIN_VERSION "0.6-summon3"
+#define PLUGIN_VERSION "0.6-summon4"
 
 #define MAX_ARENAS 64
 #define MAX_SESSION_PLAYERS 4
@@ -704,6 +704,10 @@ void CreateSession(int arena, int player1, int player2, int player3 = -1, int pl
 		return;
 	}
 
+	if (IsNextRoundOfSession(arena, player1, player2, player3, player4)) {
+		return;
+	}
+
 	if (g_bSessionPendingFlush[arena]) {
 		g_bSessionPendingFlush[arena] = false;
 		FlushSession(arena);
@@ -774,6 +778,67 @@ void CreateSession(int arena, int player1, int player2, int player3 = -1, int pl
 	for (int i = 0; i < playerCount; i++) {
 		WriteChangedRoleLine(arena, playerHandles[i], steamIds[i]);
 	}
+}
+
+// MGEMod calls the match start forwards whenever an arena's countdown ends. That also
+// happens at the start of every round after the first one: in 2v2 arenas a round ends
+// when a whole team is dead, and 1v1 ammomod and midair arenas restart after every
+// kill. A new duel always starts at 0-0 (MGEMod resets the score before its first
+// countdown), so a countdown for the same teams with points already scored is the
+// next round of the duel being logged, and its log carries on.
+bool IsNextRoundOfSession(int arena, int player1, int player2, int player3, int player4)
+{
+	if (!g_bSessionActive[arena] || g_bSessionPendingFlush[arena]) {
+		return false;
+	}
+
+	bool is2v2 = (player3 != -1);
+	if (is2v2 != g_bSession2v2[arena]) {
+		return false;
+	}
+
+	// Same order as CreateSession: red player(s) first, then blue.
+	int players[MAX_SESSION_PLAYERS];
+	players[0] = player1;
+	players[1] = player2;
+	players[2] = player3;
+	players[3] = player4;
+
+	int teamSize = is2v2 ? 2 : 1;
+	for (int i = 0; i < teamSize * 2; i++) {
+		int teamStart = (i < teamSize) ? 0 : teamSize;
+		if (!IsSessionTeamMember(arena, players[i], teamStart, teamSize)) {
+			return false;
+		}
+	}
+
+	// Without the native (an MGEMod older than this plugin's mge.inc), the same teams
+	// are enough.
+	if (GetFeatureStatus(FeatureType_Native, "MGE_GetArenaScore") != FeatureStatus_Available) {
+		return true;
+	}
+
+	return MGE_GetArenaScore(arena, SLOT_ONE) + MGE_GetArenaScore(arena, SLOT_TWO) > 0;
+}
+
+bool IsSessionTeamMember(int arena, int client, int teamStart, int teamSize)
+{
+	if (client < 1 || client > MaxClients || !IsClientInGame(client)) {
+		return false;
+	}
+
+	char steamid[MAX_STEAMID_LEN];
+	if (!GetClientAuthId(client, AuthId_Steam3, steamid, sizeof(steamid))) {
+		return false;
+	}
+
+	for (int i = teamStart; i < teamStart + teamSize; i++) {
+		if (StrEqual(steamid, g_sSessionPlayers[arena][i])) {
+			return true;
+		}
+	}
+
+	return false;
 }
 
 void DestroySession(int arena)
