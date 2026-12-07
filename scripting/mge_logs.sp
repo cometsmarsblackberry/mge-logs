@@ -7,7 +7,7 @@
 #include <ripext>
 #include <morecolors>
 
-#define PLUGIN_VERSION "0.6"
+#define PLUGIN_VERSION "0.6-summon1"
 
 #define MAX_ARENAS 64
 #define MAX_SESSION_PLAYERS 4
@@ -46,6 +46,7 @@ ConVar g_cvResyncMaxAttempts;
 
 Database g_hDB;
 Handle g_hResyncTimer;
+GlobalForward g_hOnLogUploaded;
 
 char g_sApiKey[128];
 char g_sUploadUrl[256];
@@ -77,9 +78,18 @@ char g_sLastLogUrl[MAXPLAYERS + 1][MAX_LAST_LOG_URL_LEN];
 
 static char s_UploadLogBuf[MAX_UPLOAD_LOG_SIZE];
 
+public APLRes AskPluginLoad2(Handle myself, bool late, char[] error, int err_max)
+{
+	RegPluginLibrary("mge_logs");
+	return APLRes_Success;
+}
+
 public void OnPluginStart()
 {
 	LoadTranslations("mge_logs.phrases");
+
+	// See MGELogs_OnLogUploaded in include/mge_logs.inc.
+	g_hOnLogUploaded = new GlobalForward("MGELogs_OnLogUploaded", ET_Ignore, Param_String, Param_String);
 
 	g_cvEnabled   = CreateConVar("mge_logs_enabled",    "1",  "Master switch for match logging.", _, true, 0.0, true, 1.0);
 	g_cvMaxFiles  = CreateConVar("mge_logs_max_files",  "1000", "Max log files to keep in logs/mge/.", _, true, 0.0);
@@ -239,6 +249,11 @@ void RecordPendingUpload(const char[] matchId, const char[] filePath)
 
 void MarkUploadSucceeded(const char[] matchId, const char[] logUrl)
 {
+	Call_StartForward(g_hOnLogUploaded);
+	Call_PushString(matchId);
+	Call_PushString(logUrl);
+	Call_Finish();
+
 	if (g_hDB == null) {
 		return;
 	}
